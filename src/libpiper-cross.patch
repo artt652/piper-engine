@@ -1,0 +1,37 @@
+diff --git a/libpiper/CMakeLists.txt b/libpiper/CMakeLists.txt
+index 6c2865f..7e76ef1 100644
+--- a/libpiper/CMakeLists.txt
++++ b/libpiper/CMakeLists.txt
+@@ -77,6 +77,16 @@ endforeach()
+ file(WRITE "${path}" "${content}")
+ ]=])
+ 
++# Cross builds: hand the toolchain to the external projects (espeak-ng then
++# skips running its own binary to compile data; data comes from a host build).
++set(PIPER_CROSS_ARGS)
++if(CMAKE_TOOLCHAIN_FILE)
++    list(APPEND PIPER_CROSS_ARGS -DCMAKE_TOOLCHAIN_FILE=${CMAKE_TOOLCHAIN_FILE})
++endif()
++if(ANDROID_ABI)
++    list(APPEND PIPER_CROSS_ARGS -DANDROID_ABI=${ANDROID_ABI} -DANDROID_PLATFORM=${ANDROID_PLATFORM})
++endif()
++
+ ExternalProject_Add(espeak_ng_external
+     GIT_REPOSITORY https://github.com/espeak-ng/espeak-ng.git
+     GIT_TAG 212928b394a96e8fd2096616bfd54e17845c48f6  # 2025-Mar-22
+@@ -95,6 +105,7 @@ ExternalProject_Add(espeak_ng_external
+         -DUSE_SPEECHPLAYER:BOOL=OFF
+         -DEXTRA_cmn:BOOL=ON
+         -DEXTRA_ru:BOOL=ON
++        ${PIPER_CROSS_ARGS}
+         # N_PATH_HOME sizes espeak-ng's data directory buffer. It defaults to
+         # PATH_MAX on Linux but only 160 bytes elsewhere, and a longer path is
+         # silently truncated and replaced by the build-time PATH_ESPEAK_DATA.
+@@ -161,6 +172,7 @@ ExternalProject_Add(openjtalk_external
+         -DBUILD_SHARED_LIBS:BOOL=OFF
+         -DCMAKE_POSITION_INDEPENDENT_CODE:BOOL=ON
+         -DCMAKE_POLICY_VERSION_MINIMUM=3.5
++        ${PIPER_CROSS_ARGS}
+     BUILD_BYPRODUCTS
+         ${OPENJTALK_STATIC_LIB}
+     UPDATE_DISCONNECTED TRUE

@@ -1,0 +1,3 @@
+bin/** binary
+share/** binary
+*.sh text eol=lf
