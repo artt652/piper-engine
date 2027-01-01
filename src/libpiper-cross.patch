@@ -35,3 +35,56 @@ index 6c2865f..7e76ef1 100644
      BUILD_BYPRODUCTS
          ${OPENJTALK_STATIC_LIB}
      UPDATE_DISCONNECTED TRUE
+diff --git a/libpiper/include/piper.h b/libpiper/include/piper.h
+index 1465877..6a24a7e 100644
+--- a/libpiper/include/piper.h
++++ b/libpiper/include/piper.h
+@@ -237,6 +237,11 @@ typedef struct piper_create_options {
+    * This field is ABI-versioned: it is only read when struct_size covers it.
+    */
+   const char *openjtalk_dict_dir;
++
++  /**
++   * \brief Number of ONNX Runtime intra-op threads, 0 or less for the default.
++   */
++  int intra_op_threads;
+ } piper_create_options;
+ 
+ /**
+@@ -251,6 +256,7 @@ static inline void piper_init_create_options(piper_create_options *opts) {
+     opts->config_path = NULL;
+     opts->espeak_data_path = NULL;
+     opts->g2pw_model_dir = NULL;
++    opts->intra_op_threads = 0;
+     opts->data_dir = NULL;
+     opts->openjtalk_dict_dir = NULL;
+   }
+diff --git a/libpiper/src/piper.cpp b/libpiper/src/piper.cpp
+index 1f7fe5b..13ec0c4 100644
+--- a/libpiper/src/piper.cpp
++++ b/libpiper/src/piper.cpp
+@@ -120,6 +120,15 @@ auto piper_create_with_options(const piper_create_options *options)
+     openjtalk_dict_dir_opt = options->openjtalk_dict_dir;
+   }
+ 
++  int intra_op_threads = 0;
++  if (options->struct_size >= offsetof(piper_create_options, intra_op_threads) +
++                                  sizeof(options->intra_op_threads)) {
++    intra_op_threads = options->intra_op_threads;
++  }
++  if (intra_op_threads <= 0) {
++    intra_op_threads = default_intra_op_threads();
++  }
++
+   // Resolve espeak_data_path via data_dir fallback
+   std::string resolved_espeak_data;
+   const char *final_espeak_data_path = espeak_data_path;
+@@ -400,7 +409,7 @@ auto piper_create_with_options(const piper_create_options *options)
+   synth->session_options.DisableCpuMemArena();
+   synth->session_options.DisableMemPattern();
+   synth->session_options.DisableProfiling();
+-  synth->session_options.SetIntraOpNumThreads(default_intra_op_threads());
++  synth->session_options.SetIntraOpNumThreads(intra_op_threads);
+   synth->session_options.SetInterOpNumThreads(1);
+   synth->session_options.SetGraphOptimizationLevel(
+       GraphOptimizationLevel::ORT_ENABLE_BASIC);

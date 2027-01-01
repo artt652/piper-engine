@@ -23,7 +23,7 @@ src/
   piper_cli.cpp            консольная программа
   build.sh                 сборка одной платформы
   build_all.sh             сборка всех платформ, обновление bin/, share/, SHA256SUMS
-  libpiper-cross.patch     передаёт кросс-тулчейн в сборку espeak-ng и open_jtalk
+  libpiper-cross.patch     кросс-тулчейн для espeak-ng и open_jtalk, число потоков в `piper_create_options`
 licenses/                  лицензии ONNX Runtime, espeak-ng, open_jtalk
 LICENSE                    GPL-3.0
 ```
@@ -85,12 +85,14 @@ echo 'Привет! Это Piper.' | ./piper_cli -m ru_RU-irina-medium.onnx -f o
 | `--length-scale` | темп: < 1 быстрее, > 1 медленнее |
 | `--noise-scale`, `--noise-w-scale` (`--noise-w`) | шум генератора и длительностей |
 | `--sentence-silence` | пауза между предложениями, секунды |
+| `--threads` | потоков процессора, 1–64; по умолчанию (0) — сколько ядер доступно процессу, но не больше 4 |
 | `--data-dir` | каталог голосов для имени без пути (по умолчанию `$PIPER_VOICE_PATH`) |
 | `--espeak-data` | каталог данных espeak-ng |
 | `--version` | версии `piper_cli` и `libpiper` |
 
 Текст — из stdin или после `--`. Имена ключей можно писать и через `_` (`--length_scale`), и в
 виде `--ключ=значение`. WAV сначала пишется в `<файл>.part` и только потом переименовывается.
+Потоков больше, чем ядер, ставить не стоит: синтез от этого замедляется.
 Код возврата 0 — успех, 1 — ошибка синтеза, 2 — ошибка в ключах.
 
 ## Сборка

@@ -11,6 +11,7 @@
 #include <iostream>
 #include <iterator>
 #include <string>
+#include <thread>
 #include <vector>
 
 #ifdef _WIN32
@@ -23,13 +24,17 @@
 #include <unistd.h>
 #endif
 
-#define PIPER_CLI_VERSION "2026.12.27"
+#ifdef __linux__
+#include <sched.h>
+#endif
+
+#define PIPER_CLI_VERSION "2027.01.01"
 
 static void usage(std::ostream &os) {
     os << "usage: piper [-h] [--version] -m MODEL [-c CONFIG] [-f OUTPUT_FILE] [-s SPEAKER]\n"
           "             [--length-scale X] [--noise-scale X] [--noise-w-scale X]\n"
-          "             [--sentence-silence SEC] [--data-dir DIR] [--espeak-data DIR]\n"
-          "             [-- TEXT]\n"
+          "             [--sentence-silence SEC] [--threads N] [--data-dir DIR]\n"
+          "             [--espeak-data DIR] [-- TEXT]\n"
           "\n"
           "Text is read from stdin unless given after '--'.\n"
           "Output is 16-bit mono WAV; without -f it goes to stdout.\n"
@@ -42,6 +47,8 @@ static void usage(std::ostream &os) {
           "  --noise-scale          generator noise\n"
           "  --noise-w-scale        phoneme width noise (alias: --noise-w)\n"
           "  --sentence-silence     seconds of silence between sentences\n"
+          "  --threads              CPU threads for synthesis, 1-64\n"
+          "                         (default 0: available CPUs, at most 4)\n"
           "  --data-dir             directory to look up voice names\n"
           "                         (default: $PIPER_VOICE_PATH)\n"
           "  --espeak-data          espeak-ng-data dir (default: $ESPEAK_DATA_PATH, then\n"
@@ -162,6 +169,27 @@ static bool parseFloat(const char *s, float &out) {
     return true;
 }
 
+static bool parseInt(const char *s, int min, int max, int &out) {
+    char *end = nullptr;
+    long v = std::strtol(s, &end, 10);
+    if (end == s || *end != '\0' || v < min || v > max) return false;
+    out = (int)v;
+    return true;
+}
+
+// CPUs this process may run on: Android keeps background apps on a part of them,
+// and more threads than CPUs make ONNX Runtime much slower.
+static int defaultThreads() {
+    int n = 0;
+#ifdef __linux__
+    cpu_set_t set;
+    CPU_ZERO(&set);
+    if (sched_getaffinity(0, sizeof(set), &set) == 0) n = CPU_COUNT(&set);
+#endif
+    if (n <= 0) n = (int)std::thread::hardware_concurrency();
+    return n < 1 ? 1 : (n > 4 ? 4 : n);
+}
+
 static void put16(std::string &b, uint16_t v) {
     b.push_back((char)(v & 0xff));
     b.push_back((char)((v >> 8) & 0xff));
@@ -197,7 +225,7 @@ static int run(std::vector<std::string> &args) {
     bool haveText = false;
     bool setLen = false, setNoise = false, setNoiseW = false, setSpeaker = false;
     float lengthScale = 1.0f, noiseScale = 0.667f, noiseW = 0.8f, silence = 0.0f;
-    int speaker = 0;
+    int speaker = 0, threads = 0;
     size_t argc = args.size();
 
     if (const char *e = std::getenv("PIPER_VOICE_PATH")) dataDir = e;
@@ -253,6 +281,8 @@ static int run(std::vector<std::string> &args) {
             if (!next(v)) goto missing;
             speaker = std::atoi(v.c_str());
             setSpeaker = true;
+        } else if (a == "--threads") {
+            if (!next(v) || !parseInt(v.c_str(), 0, 64, threads)) goto badval;
         } else if (a == "--length-scale") {
             if (!next(v) || !parseFloat(v.c_str(), lengthScale) || lengthScale <= 0) goto badval;
             setLen = true;
@@ -307,7 +337,13 @@ static int run(std::vector<std::string> &args) {
         return 1;
     }
 
-    piper_synthesizer *synth = piper_create(modelPath.c_str(), config.c_str(), espeak.c_str());
+    piper_create_options create;
+    piper_init_create_options(&create);
+    create.model_path = modelPath.c_str();
+    create.config_path = config.c_str();
+    create.espeak_data_path = espeak.c_str();
+    create.intra_op_threads = threads > 0 ? threads : defaultThreads();
+    piper_synthesizer *synth = piper_create_with_options(&create);
     if (!synth) {
         std::cerr << "piper: failed to load model or espeak-ng-data (" << espeak << ")\n";
         return 1;
