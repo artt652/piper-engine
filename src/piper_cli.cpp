@@ -28,7 +28,7 @@
 #include <sched.h>
 #endif
 
-#define PIPER_CLI_VERSION "2027.01.01"
+#define PIPER_CLI_VERSION "2027.01.01.2"
 
 static void usage(std::ostream &os) {
     os << "usage: piper [-h] [--version] -m MODEL [-c CONFIG] [-f OUTPUT_FILE] [-s SPEAKER]\n"

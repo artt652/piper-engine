@@ -1,9 +1,9 @@
 diff --git a/libpiper/CMakeLists.txt b/libpiper/CMakeLists.txt
-index 6c2865f..7e76ef1 100644
+index 6c0f649..247c412 100644
 --- a/libpiper/CMakeLists.txt
 +++ b/libpiper/CMakeLists.txt
-@@ -77,6 +77,16 @@ endforeach()
- file(WRITE "${path}" "${content}")
+@@ -175,6 +175,16 @@ if(patched EQUAL -1)
+ endif()
  ]=])
  
 +# Cross builds: hand the toolchain to the external projects (espeak-ng then
@@ -18,16 +18,16 @@ index 6c2865f..7e76ef1 100644
 +
  ExternalProject_Add(espeak_ng_external
      GIT_REPOSITORY https://github.com/espeak-ng/espeak-ng.git
-     GIT_TAG 212928b394a96e8fd2096616bfd54e17845c48f6  # 2025-Mar-22
-@@ -95,6 +105,7 @@ ExternalProject_Add(espeak_ng_external
+     GIT_TAG 10da8e2886b576196784534e7baad2776406018a  # 2026-Dec-22
+@@ -193,6 +203,7 @@ ExternalProject_Add(espeak_ng_external
          -DUSE_SPEECHPLAYER:BOOL=OFF
          -DEXTRA_cmn:BOOL=ON
          -DEXTRA_ru:BOOL=ON
 +        ${PIPER_CROSS_ARGS}
-         # N_PATH_HOME sizes espeak-ng's data directory buffer. It defaults to
-         # PATH_MAX on Linux but only 160 bytes elsewhere, and a longer path is
-         # silently truncated and replaced by the build-time PATH_ESPEAK_DATA.
-@@ -161,6 +172,7 @@ ExternalProject_Add(openjtalk_external
+         # N_PATH_BUF sizes espeak-ng's data directory buffer. It defaults to
+         # PATH_MAX on Linux but only 260 bytes (_MAX_PATH) on Windows, and a
+         # longer path is silently truncated and replaced by the build-time
+@@ -260,6 +271,7 @@ ExternalProject_Add(openjtalk_external
          -DBUILD_SHARED_LIBS:BOOL=OFF
          -DCMAKE_POSITION_INDEPENDENT_CODE:BOOL=ON
          -DCMAKE_POLICY_VERSION_MINIMUM=3.5
@@ -60,10 +60,10 @@ index 1465877..6a24a7e 100644
      opts->openjtalk_dict_dir = NULL;
    }
 diff --git a/libpiper/src/piper.cpp b/libpiper/src/piper.cpp
-index 1f7fe5b..13ec0c4 100644
+index f180d0f..b6763bd 100644
 --- a/libpiper/src/piper.cpp
 +++ b/libpiper/src/piper.cpp
-@@ -120,6 +120,15 @@ auto piper_create_with_options(const piper_create_options *options)
+@@ -141,6 +141,15 @@ static auto create_synthesizer(const piper_create_options *options)
      openjtalk_dict_dir_opt = options->openjtalk_dict_dir;
    }
  
@@ -79,7 +79,7 @@ index 1f7fe5b..13ec0c4 100644
    // Resolve espeak_data_path via data_dir fallback
    std::string resolved_espeak_data;
    const char *final_espeak_data_path = espeak_data_path;
-@@ -400,7 +409,7 @@ auto piper_create_with_options(const piper_create_options *options)
+@@ -420,7 +429,7 @@ static auto create_synthesizer(const piper_create_options *options)
    synth->session_options.DisableCpuMemArena();
    synth->session_options.DisableMemPattern();
    synth->session_options.DisableProfiling();

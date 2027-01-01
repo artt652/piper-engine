@@ -60,7 +60,9 @@ mkdir -p "$work/src"
 cp -r "$PIPER/libpiper" "$work/src/libpiper"
 cp "$PIPER/setup.py" "$work/src/"
 rm -rf "$work/src/libpiper/build" "$work/src/libpiper/inst" "$work/src/libpiper/lib"
-patch -s -p1 -d "$work/src" < "$HERE/libpiper-cross.patch"
+for p in "$HERE"/patches/*.patch "$HERE/libpiper-cross.patch"; do
+  patch -s -p1 --no-backup-if-mismatch -d "$work/src" < "$p"
+done
 MAP="-ffile-prefix-map=$work=/build"
 
 zig_toolchain() {

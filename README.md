@@ -7,7 +7,8 @@ espeak-ng), [ONNX Runtime](https://github.com/microsoft/onnxruntime) и конс
 
 - `piper_cli` — текст → WAV (16 бит, моно, частота голоса): фонемизация, синтез, паузы между
   предложениями;
-- `libpiper` — библиотека piper1-gpl 1.9.2 (C API `piper.h`);
+- `libpiper` — библиотека piper1-gpl 1.9.3 (C API `piper.h`) с исправлениями из `src/patches/`: свежий espeak-ng,
+  длинные предложения по частям, понятные ошибки вместо аварийного завершения;
 - `libonnxruntime` / `onnxruntime.dll` — официальные сборки ONNX Runtime 1.22.0.
 
 Голоса — обычные голоса Piper (`<голос>.onnx` + `<голос>.onnx.json`), например из
@@ -24,6 +25,7 @@ src/
   build.sh                 сборка одной платформы
   build_all.sh             сборка всех платформ, обновление bin/, share/, SHA256SUMS
   libpiper-cross.patch     кросс-тулчейн для espeak-ng и open_jtalk, число потоков в `piper_create_options`
+  patches/                 исправления из ещё не принятых PR piper1-gpl (505, 517, 518)
 licenses/                  лицензии ONNX Runtime, espeak-ng, open_jtalk
 LICENSE                    GPL-3.0
 ```
@@ -98,7 +100,7 @@ echo 'Привет! Это Piper.' | ./piper_cli -m ru_RU-irina-medium.onnx -f o
 ## Сборка
 
 ```sh
-git clone https://github.com/OHF-Voice/piper1-gpl && git -C piper1-gpl checkout 5c537beb366e6bec94f217a8a8953362d68b9922
+git clone https://github.com/OHF-Voice/piper1-gpl && git -C piper1-gpl checkout 30dbae43de808be99772ec9b5563dde1b3cec483
 pip install ziglang==0.17.1
 ANDROID_NDK=/path/to/android-ndk-r28c src/build_all.sh piper1-gpl
 ```
@@ -107,7 +109,7 @@ ANDROID_NDK=/path/to/android-ndk-r28c src/build_all.sh piper1-gpl
 (`x86_64-linux-gnu.2.27`, `aarch64-linux-gnu.2.27`, `x86_64-windows-gnu`), Android — NDK r28c
 (API 24, `c++_static`). ONNX Runtime скачивается и сверяется по sha256 (`src/build.sh`):
 `onnxruntime-linux-x64`, `-linux-aarch64`, `-win-x64` 1.22.0 с GitHub,
-`onnxruntime-android` 1.22.0 с Maven Central. espeak-ng (коммит `212928b3`) и open_jtalk
+`onnxruntime-android` 1.22.0 с Maven Central. espeak-ng (коммит `10da8e28`) и open_jtalk
 (коммит `4a1ef708`) скачивает сборка piper1-gpl. Данные espeak-ng собираются на машине сборки
 (цель `data`) и одинаковы для всех платформ.
 
